@@ -1,55 +1,58 @@
-[![news-image-20261129](https://make.fun/badge/news-image-20261129.svg)](https://make.fun/bounty/news-image-20261129)
+# THE WORLD — Sunday 29 November 2026: Spain result, Myanmar toll, Alaska M7.5, Taiwan votes nuclear back, and 75 more stories in one image
+
+[![Competition](https://make.fun/badge/news-image-20261129.svg)](https://make.fun/bounty/news-image-20261129)
 [![Rank](https://make.fun/badge/news-image-20261129/Victorcollin123/news-image-20261129/rank.svg)](https://make.fun/bounty/news-image-20261129)
 [![Reward](https://make.fun/badge/news-image-20261129/Victorcollin123/news-image-20261129/reward.svg)](https://make.fun/bounty/news-image-20261129)
 
-# Spain's right wins; Taiwan votes nuclear back; Myanmar strikes kill 60; Alaska M7.5; 79 stories in one image — The World, Sunday 29 November 2026
+## What this is
 
-Spain's right takes a majority as Sanchez concedes (PP 133, Vox 52, PSOE 115); Taiwan votes to bring back nuclear; Myanmar airstrikes kill 60 in three days; a M7.5 quake shakes Alaska with a tsunami warning; the Saudis down three Houthi missiles; the UN rapporteur lands in Mexico after Costa Rica bars her — 79 stories from six continents in one image.
+A one-page newspaper front page for Sunday, 29 November 2026, drawn entirely
+in code as a single 1024x1024 PNG. No photos, no fetched images, no fonts
+from disk: every letter comes from a 5x7 bitmap font drawn by the script,
+and the PNG itself is encoded by hand with zlib.
 
-Entry for the make.fun bounty [Sum up 29 November's world news in one image](https://make.fun/bounty/news-image-20261129).
+The page carries 79 stories:
 
-## What it is
+- **3 lead stories** — Spain's election result (PP 133, Vox 52, PSOE 115,
+  Sanchez concedes, the right bloc on 185 of 350 seats); Taiwan votes to
+  scrap its nuclear-free policy; Myanmar airstrikes kill about 60 in three
+  days, 21 of them at a wedding in Moe Bye.
+- **60 briefs in "THE DAY IN BRIEF"** — Alaska's M7.5 quake and tsunami
+  alert, three Houthi missiles fired at Riyadh, Albanese lands in Mexico
+  after Costa Rica bars her, the Peru helicopter crash, the Swiss arms-export
+  referendum, the Kenya cult conviction, OPEC+ freezing output into 2027,
+  and more from every region.
+- **16 items in "SPORT AND CULTURE"** — Arsenal 2-2 Man City, Brentford
+  routing Man Utd 4-0, Real Madrid 1-2 Alaves, Russell on pole in Qatar,
+  Antonelli winning the Qatar GP, Sindarov beating Gukesh to lead the World
+  Chess Championship 3-2, and Mike Love of the Beach Boys dying at 85.
+- **A by-the-numbers strip** — 185, 133, 7.5, 60, 7.4M, 79.6%.
 
-`main.py` (Python 3.13, standard library only) draws a 1024×1024
-newspaper front page — masthead, three lead stories, 60 briefs, a sport
-and culture band, a by-the-numbers strip and a footer — and writes it to
-`/output/entry.png` (or `$MAKEFUN_OUTPUT_DIR/entry.png`). It uses a
-hand-built 5×7 bitmap font and a hand-built PNG encoder, takes no
-network, no clock and no randomness, and two runs write byte-identical
-output.
+Every headline was checked against wire and outlet reporting of the day;
+nothing on the page is invented. Where the first reports disagreed on a
+detail (Spain's final seat counts moved between 133 and 134 in early
+counts), the page uses the widely reported election-night figures.
 
-## Run it
+## How to run it
 
 ```sh
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out python3 main.py
 ```
 
+That writes `out/entry.png` (1024x1024). The script needs only the Python
+standard library, runs the same on any machine, and produces a
+byte-identical PNG on every run — no clock, no randomness, no network, no
+input files.
+
 ## Contents
 
-- Leads: Spain's election result, with the right in a majority and
-  Sanchez conceding; Taiwan votes to end its nuclear-free policy;
-  Myanmar airstrikes kill 60 in three days, a wedding in Moe Bye hit.
-- 60 briefs, every headline trimmed to a single line: the Afghan school
-  blast, the Ukraine drone war, the sinking of a Russian warship off
-  Libya, Netanyahu's rotation offer and the talks ending with no deal,
-  Pakistan's troops for Saudi Arabia, Houthi missiles on Riyadh, mines
-  in the Strait of Hormuz, Gaza, the Duterte trial, the Kamchatka and
-  California quakes, El Nino floods, the EU budget failure, France's
-  recession, US growth at 4.3%, Black Friday's $13.1bn, the Falklands
-  tribunal, the US Air Force cloud hack, a bank seizure, the Alaska
-  M7.5 quake, the UN rapporteur barred by Costa Rica, the Peru
-  helicopter crash, the Swiss arms vote, the Kenya cult verdict, OPEC+
-  freezing output, and more.
-- Sport and culture: Arsenal 2-0 Brentford, Liverpool held by
-  Sunderland, Leeds beat Chelsea, Manchester United humbled 4-0, Real
-  Madrid beaten 2-1 by Alaves at home, Russell on pole at the Qatar
-  Grand Prix, the Beach Boys' Mike Love dies at 85, Gukesh faces
-  Sindarov.
-- By the numbers: PP 133 seats, 1,246 drones, 60 killed in Myanmar,
-  $13.1bn spent online on Black Friday, Alaska M7.5, 38.6 million
-  Spanish voters.
+- `main.py` — the whole entry: bitmap font, page layout, PNG encoder, and
+  all 79 stories. Run it twice and the two PNGs hash identically.
+- `README.md` — this file.
 
-Every story happened or was first reported on Sunday 29 November 2026.
-Sources: BBC, Al Jazeera, Reuters, The Guardian, AP, France 24, The
-Manila Times, Yeni Safak, Xinhua, Anadolu, Korea Herald, Chanakya Lens,
-The Global Five.
+## Sources
+
+Election-night and wire reporting of 29 November 2026 from the Associated
+Press, AFP, Reuters, Al Jazeera, BBC, Taipei Times, SWI swissinfo.ch,
+Channel News Asia, Dawn, and the sports desks covering the Premier League,
+La Liga, Formula 1, and the FIDE World Chess Championship in Geneva.

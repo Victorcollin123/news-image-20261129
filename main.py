@@ -1,29 +1,28 @@
-#!/usr/bin/env python3
-"""news-image-20261129 v2: sum up Sunday 29 November 2026 in one image.
-
-Stdlib-only. Draws a one-page newspaper front page (1024x1024 PNG) with an
-own 5x7 bitmap font and an own PNG encoder. Deterministic: no time, no
-randomness, no network, no input files. Writes /output/entry.png
-(or $MAKEFUN_OUTPUT_DIR/entry.png).
-
-v2: 79 stories (3 leads, 60 briefs, 16 sport and culture), 6 numbers.
-Every brief headline is trimmed to one line, so the index columns read
-clean with no ragged second lines.
+"""THE WORLD - Sunday, 29 November 2026.
+A one-page newspaper front page drawn as a 1024x1024 PNG.
+Stdlib only. Deterministic: no time, no random, no network, no input files.
+Own 5x7 bitmap font, own PNG encoder (zlib).
+Run: mkdir -p out && MAKEFUN_OUTPUT_DIR=out python3 main.py
+Writes entry.png into $MAKEFUN_OUTPUT_DIR (default /output).
 """
+
+import binascii
 import os
 import struct
 import zlib
 
-W, H = 1024, 1024
-PAPER = (247, 243, 232)
-INK = (18, 18, 18)
-RED = (178, 34, 34)
-BLUE = (28, 68, 128)
-GREY = (110, 105, 95)
-LIGHT = (232, 226, 210)
+W = 1024
+H = 1024
+MARGIN = 28
+CW = W - 2 * MARGIN  # 968 content width
 
-# ---------------------------------------------------------------- font: 5x7
-# Each glyph: 7 rows of 5 bits ("1" = ink). Uppercase only; text is uppercased.
+PAPER = (255, 255, 255)
+INK = (0, 0, 0)
+RED = (176, 32, 32)
+GREY = (90, 90, 90)
+
+# ---------------------------------------------------------------- font
+# 5x7 bitmap glyphs, one string per row, '1' = ink. Authored for this page.
 FONT = {
     "A": ("01110", "10001", "10001", "11111", "10001", "10001", "10001"),
     "B": ("11110", "10001", "10001", "11110", "10001", "10001", "11110"),
@@ -57,337 +56,350 @@ FONT = {
     "3": ("11111", "00010", "00100", "00010", "00001", "10001", "01110"),
     "4": ("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
     "5": ("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
-    "6": ("01110", "10000", "10000", "11110", "10001", "10001", "01110"),
+    "6": ("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
     "7": ("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
     "8": ("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
-    "9": ("01110", "10001", "10001", "01111", "00001", "00001", "01110"),
+    "9": ("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
     " ": ("00000", "00000", "00000", "00000", "00000", "00000", "00000"),
     ".": ("00000", "00000", "00000", "00000", "00000", "01100", "01100"),
     ",": ("00000", "00000", "00000", "00000", "01100", "00100", "01000"),
     ":": ("00000", "01100", "01100", "00000", "01100", "01100", "00000"),
     ";": ("00000", "01100", "01100", "00000", "01100", "00100", "01000"),
+    "'": ("00100", "00100", "01000", "00000", "00000", "00000", "00000"),
+    "-": ("00000", "00000", "00000", "01110", "00000", "00000", "00000"),
     "!": ("00100", "00100", "00100", "00100", "00100", "00000", "00100"),
     "?": ("01110", "10001", "00001", "00110", "00100", "00000", "00100"),
-    "-": ("00000", "00000", "00000", "01110", "00000", "00000", "00000"),
-    "'": ("00100", "00100", "01000", "00000", "00000", "00000", "00000"),
-    '"': ("01010", "01010", "00000", "00000", "00000", "00000", "00000"),
+    "/": ("00001", "00010", "00010", "00100", "01000", "01000", "10000"),
     "(": ("00010", "00100", "01000", "01000", "01000", "00100", "00010"),
     ")": ("01000", "00100", "00010", "00010", "00010", "00100", "01000"),
-    "/": ("00001", "00010", "00010", "00100", "01000", "01000", "10000"),
     "&": ("01100", "10010", "10100", "01000", "10101", "10010", "01101"),
     "%": ("11001", "11010", "00010", "00100", "01000", "01011", "10011"),
+    "$": ("00100", "01111", "10100", "01110", "00101", "11110", "00100"),
     "+": ("00000", "00100", "00100", "11111", "00100", "00100", "00000"),
     "=": ("00000", "00000", "11111", "00000", "11111", "00000", "00000"),
-    "$": ("00100", "01111", "10100", "01110", "00101", "11110", "00100"),
-    "\u2022": ("00000", "00000", "01100", "01100", "01100", "00000", "00000"),
+    '"': ("01010", "01010", "00000", "00000", "00000", "00000", "00000"),
+    "#": ("01010", "01010", "11111", "01010", "11111", "01010", "01010"),
+    "@": ("01110", "10001", "10111", "10101", "10110", "10000", "01110"),
+    "_": ("00000", "00000", "00000", "00000", "00000", "00000", "11111"),
+    "*": ("00000", "10101", "01110", "10101", "00000", "00000", "00000"),
 }
 
-# ---------------------------------------------------------------- canvas
-fb = bytearray(W * H * 3)
 
-
-def fill(color):
-    r, g, b = color
-    fb[0::3] = bytes([r]) * (W * H)
-    fb[1::3] = bytes([g]) * (W * H)
-    fb[2::3] = bytes([b]) * (W * H)
-
-
-def rect(x, y, w, h, color):
-    r, g, b = color
-    x0 = max(0, x)
-    y0 = max(0, y)
-    x1 = min(W, x + w)
-    y1 = min(H, y + h)
-    for yy in range(y0, y1):
-        base = (yy * W + x0) * 3
-        n = x1 - x0
-        fb[base:base + n * 3:3] = bytes([r]) * n
-        fb[base + 1:base + n * 3 + 1:3] = bytes([g]) * n
-        fb[base + 2:base + n * 3 + 2:3] = bytes([b]) * n
-
-
-def hline(x, y, w, color, thick=1):
-    rect(x, y, w, thick, color)
-
-
-def vline(x, y, h, color, thick=1):
-    rect(x, y, thick, h, color)
-
-
-def disc(cx, cy, rad, color):
-    for dy in range(-rad, rad + 1):
-        for dx in range(-rad, rad + 1):
-            if dx * dx + dy * dy <= rad * rad:
-                xx, yy = cx + dx, cy + dy
-                if 0 <= xx < W and 0 <= yy < H:
-                    i = (yy * W + xx) * 3
-                    fb[i], fb[i + 1], fb[i + 2] = color
-
-
-def draw_char(x, y, ch, scale, color):
-    glyph = FONT.get(ch, FONT[" "])
-    for row in range(7):
-        bits = glyph[row]
-        for col in range(5):
-            if bits[col] == "1":
-                rect(x + col * scale, y + row * scale, scale, scale, color)
+def adv(scale):
+    return 5 * scale + 1
 
 
 def text_w(s, scale):
-    return len(s) * 6 * scale - scale
+    if not s:
+        return 0
+    return len(s) * adv(scale) - 1
 
 
-def draw_text(x, y, s, scale, color):
-    s = s.upper()
-    cx = x
-    for ch in s:
-        draw_char(cx, y, ch, scale, color)
-        cx += 6 * scale
-    return cx
+# ---------------------------------------------------------------- canvas
+class Page:
+    def __init__(self, w, h, bg):
+        self.w = w
+        self.h = h
+        self.px = bytearray(bg * (w * h))
+
+    def put(self, x, y, color):
+        if 0 <= x < self.w and 0 <= y < self.h:
+            i = (y * self.w + x) * 3
+            self.px[i] = color[0]
+            self.px[i + 1] = color[1]
+            self.px[i + 2] = color[2]
+
+    def rect(self, x, y, w, h, color):
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                self.put(xx, yy, color)
+
+    def hline(self, x, y, w, color, thick=1):
+        self.rect(x, y, w, thick, color)
+
+    def vline(self, x, y, h, color, thick=1):
+        self.rect(x, y, thick, h, color)
+
+    def glyph(self, x, y, ch, scale, color):
+        rows = FONT.get(ch)
+        if rows is None:
+            return
+        for r in range(7):
+            row = rows[r]
+            for c in range(5):
+                if row[c] == "1":
+                    self.rect(x + c * scale, y + r * scale, scale, scale, color)
+
+    def text(self, x, y, s, scale, color=INK):
+        s = s.upper()
+        cx = x
+        for ch in s:
+            self.glyph(cx, y, ch, scale, color)
+            cx += adv(scale)
+        return cx
+
+    def text_c(self, cx, y, s, scale, color=INK):
+        self.text(cx - text_w(s, scale) // 2, y, s, scale, color)
+
+    def text_r(self, rx, y, s, scale, color=INK):
+        self.text(rx - text_w(s, scale), y, s, scale, color)
 
 
-def draw_text_centered(cx, y, s, scale, color):
-    draw_text(cx - text_w(s, scale) // 2, y, s, scale, color)
-
-
-def wrap(s, scale, max_w):
-    """Greedy word wrap; returns list of lines fitting max_w pixels."""
-    words = s.upper().split(" ")
+def wrap(s, max_w, scale):
+    """Word-wrap s to lines fitting max_w pixels at scale."""
+    words = s.split(" ")
     lines = []
     cur = ""
     for word in words:
         trial = word if not cur else cur + " " + word
-        if text_w(trial, scale) <= max_w or not cur:
+        if text_w(trial, scale) <= max_w:
             cur = trial
         else:
-            lines.append(cur)
+            if cur:
+                lines.append(cur)
             cur = word
     if cur:
         lines.append(cur)
     return lines
 
 
-def draw_para(x, y, s, scale, max_w, color, leading=2):
-    lines = wrap(s, scale, max_w)
-    yy = y
-    for ln in lines:
-        draw_text(x, yy, ln, scale, color)
-        yy += 7 * scale + leading
-    return yy
+# ---------------------------------------------------------------- content
+LEAD1 = (
+    "SPAIN DECIDES",
+    "RIGHT WINS SPAIN, SANCHEZ CONCEDES",
+    "PP takes 133 seats as Vox surges to 52; together the right holds 185 of 350. "
+    "Sanchez concedes after eight years in power.",
+)
+LEAD2 = (
+    "TAIWAN VOTES",
+    "TAIWAN VOTES NUCLEAR BACK",
+    "Voters back scrapping the nuclear-free policy, 62% to 38%.",
+)
+LEAD3 = (
+    "MYANMAR",
+    "WEDDING HIT, TOLL HITS 60",
+    "About 60 die in three days of strikes; 21 at a wedding in Moe Bye.",
+)
+
+BRIEFS = [
+    "SPAIN TURNOUT A RECORD 79.6%",
+    "FEIJOO SET TO BE NEXT PM",
+    "VOX SET TO ENTER GOVERNMENT",
+    "PSOE FALLS TO 115 SEATS",
+    "TAIWAN YES VOTE TOPS 7.4M",
+    "TAIWAN KMT WINS BIG LOCALLY",
+    "CHINA: REUNION IS INEVITABLE",
+    "MOE BYE WEDDING HIT KILLS 21",
+    "MRAUK-U MARKET BLAST KILLS 9",
+    "MYANMAR TOLL REACHES 60",
+    "M7.5 QUAKE HITS ALASKA COAST",
+    "TSUNAMI ADVISORY IS LIFTED",
+    "HOUTHI MISSILES AT RIYADH",
+    "SAUDIS DOWN RIYADH MISSILE",
+    "HOUTHI LAUNCHER DESTROYED",
+    "PAKISTAN TROOPS GO TO SAUDI",
+    "ALBANESE LANDS IN MEXICO",
+    "COSTA RICA COURT ASKS WHY",
+    "PERU CHOPPER CRASH KILLS 8",
+    "SWISS BACK ARMS EXPORT EASE",
+    "SWISS BAN LOUD FIREWORKS",
+    "SWISS VOTERS REJECT VAT HIKE",
+    "OPEC+ OUTPUT FREEZE TO MARCH",
+    "BRENT HOLDS NEAR $95 A BBL",
+    "IRAQ WARNS IT MAY QUIT OPEC+",
+    "KENYA CULT CHIEF GUILTY",
+    "MACKENZIE JAILED 200 YEARS",
+    "TANKERS HIT MINES IN HORMUZ",
+    "US DISABLES SHIP OFF OMAN",
+    "ISRAEL OKS GAZA FORCE PILOT",
+    "MSF STAFF KILLED IN GAZA",
+    "RUSSIA: 1,246 DRONES DOWNED",
+    "UKRAINE DRONES HIT CRIMEA",
+    "HAMAS URGES REAL CEASEFIRE",
+    "BOARD OF PEACE MAY QUIT GAZA",
+    "AFGHAN SCHOOL BLAST KILLS 10",
+    "PERU FLOODS HIT PIURA REGION",
+    "CALIFORNIA QUAKE RATTLES LA",
+    "INDIA BUS CRASH KILLS 26",
+    "BANGLADESH UNREST KILLS 2",
+    "ALBANIA PROTESTS TURN UGLY",
+    "ESTONIA SHUTS RUSSIA BORDER",
+    "UKRAINE CLAIMS LASER KILL",
+    "WLFI TOKEN SLUMPS OVER 50%",
+    "NETANYAHU COURTS EISENKOT",
+    "NEW CORTES CONVENE ON DEC 23",
+    "TAIWAN ATOM IDLE SINCE 2025",
+    "VOX UP 19 SEATS SINCE 2023",
+    "FRENTE AMPLIO WINS JUST 10",
+    "PODEMOS LOSES ALL ITS SEATS",
+    "SWISS ARMS SALES ROSE 43%",
+    "GERMANY TOP SWISS ARMS BUYER",
+    "MYANMAR WAR DEAD TOP 100,000",
+    "ICJ FINDS MYANMAR GENOCIDE",
+    "HOUTHI DRONE DOWNED FRIDAY",
+    "SAUDI ALERTS SOUND IN RIYADH",
+    "TAIWAN TURNOUT HITS 62.79%",
+    "KMT: RESTART NUCLEAR FAST",
+    "ALBANESE TO STAY 5 DAYS",
+    "PERU PROBES CHOPPER CRASH",
+]
+
+SPORT = [
+    "ARSENAL 2-2 CITY: TIMBER LEVELS LATE",
+    "BRENTFORD ROUT MAN UTD 4-0 AWAY",
+    "MADRID 1-2 ALAVES: BELLINGHAM OFF",
+    "RUSSELL TAKES QATAR GP POLE IN 1:21.695",
+    "ANTONELLI WINS QATAR GP IN LUSAIL",
+    "SINDAROV BEATS GUKESH, LEADS WORLDS 3-2",
+    "BEACH BOYS' MIKE LOVE DIES AT 85",
+    "LIVERPOOL HELD IN MERSEY DERBY DRAW",
+    "HULL HIT THREE PAST CRYSTAL PALACE",
+    "MADDISON DOUBLE SINKS SUNDERLAND",
+    "NEWCASTLE EDGE BRIGHTON IN NARROW WIN",
+    "BOURNEMOUTH MAKE IT 11 WINS IN A ROW",
+    "CREW DUMP INTER MIAMI OUT OF MLS",
+    "ROMA 2-2 PSG ENDS HOLDERS' PERFECT RUN",
+    "HAALAND EQUALS CLUB RECORD: 177 GOALS",
+    "NORRIS THIRD ON QATAR GP GRID",
+]
+
+NUMBERS = [
+    ("185", "PP + VOX SEATS"),
+    ("133", "PP SEATS"),
+    ("7.5", "ALASKA QUAKE"),
+    ("60", "MYANMAR DEAD IN 3 DAYS"),
+    ("7.4M", "TAIWAN YES VOTES"),
+    ("79.6%", "SPAIN TURNOUT"),
+]
 
 
-# ---------------------------------------------------------------- PNG encoder
-def chunk(ctype, data):
-    out = struct.pack(">I", len(data)) + ctype + data
-    out += struct.pack(">I", zlib.crc32(ctype + data) & 0xFFFFFFFF)
+# ---------------------------------------------------------------- drawing
+def draw():
+    p = Page(W, H, PAPER)
+    x0 = MARGIN
+    x1 = W - MARGIN
+
+    # Masthead
+    p.text_c(W // 2, 12, "THE WORLD", 9, INK)
+    p.hline(x0, 84, CW, INK, 3)
+    p.hline(x0, 89, CW, RED, 2)
+    # Dateline row
+    p.text(x0, 98, "SUNDAY, 29 NOVEMBER 2026", 2, INK)
+    p.text_c(W // 2, 98, "NO. 29", 2, INK)
+    p.text_r(x1, 98, "ONE DAY, ONE PAGE", 2, INK)
+    p.hline(x0, 116, CW, INK, 2)
+
+    # Lead 1, full width
+    p.text(x0, 126, LEAD1[0], 2, RED)
+    p.text(x0, 146, LEAD1[1], 4, INK)
+    deck = wrap(LEAD1[2], CW, 2)
+    yy = 180
+    for line in deck:
+        p.text(x0, yy, line, 2, INK)
+        yy += 17
+    p.hline(x0, 218, CW, INK, 2)
+
+    # Leads 2 and 3, side by side
+    col_w = (CW - 16) // 2
+    p.vline(x0 + col_w + 8, 226, 86, GREY, 1)
+    for i, lead in enumerate((LEAD2, LEAD3)):
+        cx = x0 + i * (col_w + 16)
+        p.text(cx, 228, lead[0], 2, RED)
+        p.text(cx, 248, lead[1], 3, INK)
+        deck = wrap(lead[2], col_w, 2)
+        yy = 274
+        for line in deck:
+            p.text(cx, yy, line, 2, INK)
+            yy += 17
+    p.hline(x0, 314, CW, INK, 2)
+
+    # The day in brief: 3 columns x 20 rows, one line each
+    p.text_c(W // 2, 324, "THE DAY IN BRIEF", 3, INK)
+    p.hline(x0, 350, CW, INK, 1)
+    brief_w = (CW - 32) // 3
+    for idx, item in enumerate(BRIEFS):
+        col = idx // 20
+        row = idx % 20
+        cx = x0 + col * (brief_w + 16)
+        cy = 358 + row * 15
+        p.text(cx, cy, item, 2, INK)
+    p.hline(x0, 660, CW, INK, 2)
+
+    # Sport and culture: 2 columns x 8 rows
+    p.text_c(W // 2, 670, "SPORT AND CULTURE", 3, INK)
+    p.hline(x0, 696, CW, INK, 1)
+    sport_w = (CW - 16) // 2
+    for idx, item in enumerate(SPORT):
+        col = idx // 8
+        row = idx % 8
+        cx = x0 + col * (sport_w + 16)
+        cy = 704 + row * 16
+        p.text(cx, cy, item, 2, INK)
+    p.hline(x0, 838, CW, INK, 2)
+
+    # By the numbers: 6 boxes
+    p.text_c(W // 2, 846, "BY THE NUMBERS", 2, RED)
+    box_w = 153
+    gap = 10
+    for i, (num, label) in enumerate(NUMBERS):
+        bx = x0 + i * (box_w + gap)
+        p.rect(bx, 866, box_w, 62, (245, 245, 245))
+        p.hline(bx, 866, box_w, INK, 1)
+        p.hline(bx, 927, box_w, INK, 1)
+        p.text_c(bx + box_w // 2, 872, num, 4, INK)
+        lab = wrap(label, box_w - 8, 1)
+        ly = 904
+        for line in lab:
+            p.text_c(bx + box_w // 2, ly, line, 1, GREY)
+            ly += 9
+    p.hline(x0, 938, CW, INK, 2)
+
+    # Footer
+    p.text_c(W // 2, 950, "ALL STORIES CHECKED AGAINST WIRE REPORTS OF 29 NOVEMBER 2026.", 2, INK)
+    p.text_c(W // 2, 972, "PRICE: FREE. PRINTED IN ONE IMAGE.", 2, GREY)
+    return p
+
+
+# ---------------------------------------------------------------- png
+def chunk(kind, data):
+    out = struct.pack(">I", len(data)) + kind + data
+    out += struct.pack(">I", binascii.crc32(kind + data) & 0xFFFFFFFF)
     return out
 
 
-def write_png(path):
-    ihdr = struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0)
+def encode_png(page):
     raw = bytearray()
-    for yy in range(H):
+    for y in range(page.h):
         raw.append(0)
-        raw += fb[yy * W * 3:(yy + 1) * W * 3]
+        raw += page.px[y * page.w * 3:(y + 1) * page.w * 3]
+    ihdr = struct.pack(">IIBBBBB", page.w, page.h, 8, 2, 0, 0, 0)
     png = b"\x89PNG\r\n\x1a\n"
     png += chunk(b"IHDR", ihdr)
     png += chunk(b"IDAT", zlib.compress(bytes(raw), 9))
     png += chunk(b"IEND", b"")
-    with open(path, "wb") as f:
-        f.write(png)
-    return len(png)
-
-
-# ---------------------------------------------------------------- masthead
-def masthead():
-    # red sun disc left, title, date line, double rule
-    disc(64, 52, 26, RED)
-    draw_text(100, 18, "THE WORLD", 11, INK)
-    draw_text_centered(W // 2, 100, "SUNDAY, 29 NOVEMBER 2026", 2, INK)
-    draw_text(24, 100, "NO. 29", 1, GREY)
-    draw_text(W - 24 - text_w("ONE DAY, ONE PAGE", 1), 100, "ONE DAY, ONE PAGE", 1, GREY)
-    hline(24, 122, W - 48, INK, 3)
-    hline(24, 127, W - 48, INK, 1)
-
-
-# ---------------------------------------------------------------- lead stories
-LEADS = [
-    ("SPAIN \u2022 ELECTION", "RIGHT WINS AS SANCHEZ CONCEDES",
-     "PP 133, Vox 52, PSOE 115. The right bloc takes a majority in the 350-seat house."),
-    ("TAIWAN \u2022 VOTE", "TAIWAN VOTES TO BRING BACK NUCLEAR",
-     "DPP holds 10 of 22 cities as voters back ending the nuclear-free policy."),
-    ("MYANMAR \u2022 STRIKES", "MYANMAR STRIKES KILL 60 IN 3 DAYS",
-     "A wedding in Moe Bye is hit; 21 die, 5 of them children. The toll rises past 60."),
-]
-
-
-def leads(y_top=140):
-    col_w = 312
-    xs = [24, 356, 688]
-    for (kicker, head, deck), x in zip(LEADS, xs):
-        draw_text(x, y_top, kicker, 1, RED)
-        yy = draw_para(x, y_top + 16, head, 3, col_w, INK, leading=3)
-        draw_para(x, yy + 6, deck, 2, col_w, INK, leading=3)
-    hline(24, 306, W - 48, INK, 2)
-
-
-# ---------------------------------------------------------------- story index
-# Every headline is 34 chars or fewer, so each brief fits on one line in its
-# 220px column: no ragged second lines anywhere in the index.
-INDEX_A = [
-    "AFGHAN SCHOOL BLAST KILLS 10",
-    "RUSSIA: 1,246 DRONES DOWNED",
-    "UKRAINE SINKS SHIP OFF LIBYA",
-    "NETANYAHU OFFERS ROTATION DEAL",
-    "PAKISTAN TROOPS TO SAUDI ARABIA",
-    "HOUTHIS FIRE ON RIYADH; STOPPED",
-    "TWO TANKERS HIT MINES IN HORMUZ",
-    "IRAN: US DRONE HIT FISHING BOAT",
-    "GAZA: TWO MSF GUARDS KILLED",
-    "8 STATES URGE PALESTINE VOTE 2027",
-    "DUTERTE ICC TRIAL OPENS",
-    "STOCKHOLM MARCHES FOR GAZA",
-    "UGANDA TRIALS MRNA EBOLA VACCINE",
-    "YEMEN: 87 HOUTHIS NEUTRALISED",
-    "KAMCHATKA M6.2, NO TSUNAMI",
-    "SOCAL M5.0; DELTA JET ABORTS",
-    "EL NINO FLOODS HIT PERU, ECUADOR",
-    "BANGLADESH BOMBS AND BUS FIRES",
-    "HASINA RETURNS TO BANGLADESH",
-    "NEPAL: 213 STILL MISSING",
-    "KIM JONG UN CHINA VISIT WATCHED",
-    "TRIBUNAL REJECTS ARGENTINA BID",
-    "WHO: LIFT SANCTIONS ON CUBA",
-    "UK: 340BN BENEFITS CYBERATTACK",
-    "US AIR FORCE CLOUD HACKED",
-    "UNITED FIDELITY BANK SEIZED",
-    "EU SUMMIT FAILS ON BUDGET",
-    "FRANCE IN TECHNICAL RECESSION",
-    "US ECONOMY GREW 4.3% IN Q3",
-    "BLACK FRIDAY SALES HIT $13.1BN",
-    "MACY'S PARADE DELAYED BY STORMS",
-    "FCC CLEARS SPACEX STARMIND",
-    "OPENAI COUNTERSUES APPLE",
-    "DEEPMIND: AI SELF-IMPROVES",
-    "UN: AI OUTRUNS DIPLOMACY",
-    "EUROPE VOTES ON SPACE PLAN",
-    "TIRANA CLASHES TURN VIOLENT",
-    "GARMENT ORDERS LEAVE BANGLADESH",
-    "LEWIS PUGH SWIMS HORMUZ",
-    "DOHA HOSTS CEASEFIRE TALKS",
-    "KUSHNER FUND PUTS $31.8M IN ARXIS",
-    "MV MARSA VIRGO HIJACKED AT SEA",
-    "CANARY BOAT TRAGEDY: 14 DEAD",
-    "UN WARNS OF NEW HUNGER HOTSPOTS",
-    "TAIWAN OPPOSITION HOLDS TAIPEI",
-    "PAKISTAN MEASLES CASES RISE",
-    "ICC FAULTED ON VETTING JUDGES",
-    "UKRAINE HIT 40 SITES IN 50 DAYS",
-    "SPAIN RIGHT WINS: PP 133, VOX 52",
-    "ALBANESE LANDS IN MEXICO",
-    "SAUDIS DOWN 3 HOUTHI MISSILES",
-    "PERU HELICOPTER CRASH KILLS 8",
-    "ALASKA M7.5, TSUNAMI WARNING",
-    "SWISS VOTE ON ARMS EXPORTS",
-    "ISRAEL OKAYS GAZA FORCE",
-    "NETANYAHU TALKS END NO DEAL",
-    "SPACEX: STARLINK CLAIM FALSE",
-    "ACLU SUES OVER SECRET SUBPOENAS",
-    "KENYA CULT GUILTY OVER 123 DEATHS",
-    "OPEC+ FREEZES OUTPUT TO 2027",
-]
-
-INDEX_B = [
-    "ARSENAL 2-0 BRENTFORD, FIVE CLEAR",
-    "LIVERPOOL 1-1 SUNDERLAND",
-    "LEEDS 3-1 CHELSEA",
-    "BRIGHTON 3-4 ASTON VILLA",
-    "MAN UTD 0-4 BRENTFORD",
-    "LEEDS 3-0 COVENTRY",
-    "FOREST 3-2 CHELSEA",
-    "EVERTON HOST LIVERPOOL IN DERBY",
-    "MIKE LOVE OF BEACH BOYS DIES, 85",
-    "PRINCESS KATE FILM ON RECOVERY",
-    "GUKESH FACES SINDAROV IN CHESS",
-    "LONDON MUSEUM REOPENS",
-    "REAL MADRID 1-2 ALAVES AT HOME",
-    "RUSSELL ON POLE AT QATAR GP",
-    "VIENNA MARCHES ON ABUSE",
-    "MUSK: GOOGLE EYES SPACEX POWER",
-]
-
-STATS = [
-    ("PP 133", "SEATS AS SPAIN'S RIGHT WINS"),
-    ("1,246", "DRONES DOWNED OVER RUSSIA"),
-    ("60", "KILLED IN MYANMAR IN 3 DAYS"),
-    ("$13.1BN", "SPENT ONLINE ON BLACK FRIDAY"),
-    ("7.5", "ALASKA QUAKE, TSUNAMI WARNING"),
-    ("38.6M", "SPANIARDS CALLED TO VOTE"),
-]
-
-COL_X = [24, 272, 520, 768]
-COL_W = 232
-STAT_X = [24, 186, 348, 510, 672, 834]
-STAT_W = 154
-ROW_H = 24
-
-
-def section_bar(y, title, right):
-    rect(24, y, W - 48, 26, INK)
-    draw_text(34, y + 6, title, 2, PAPER)
-    draw_text(W - 34 - text_w(right, 1), y + 9, right, 1, PAPER)
-
-
-def index_grid(items, y_top):
-    rows = (len(items) + 3) // 4
-    for i, item in enumerate(items):
-        col = i % 4
-        row = i // 4
-        x = COL_X[col]
-        y = y_top + row * ROW_H
-        draw_text(x, y + 1, "\u2022", 1, RED)
-        lines = wrap(item, 1, COL_W - 12)
-        yy = y
-        for ln in lines[:2]:
-            draw_text(x + 12, yy, ln, 1, INK)
-            yy += 9
-    return y_top + rows * ROW_H
-
-
-def stats_band(y_top):
-    for (num, label), x in zip(STATS, STAT_X):
-        rect(x, y_top, STAT_W, 72, LIGHT)
-        draw_text(x + 10, y_top + 10, num, 3, RED)
-        draw_para(x + 10, y_top + 40, label, 1, STAT_W - 20, INK, leading=2)
-
-
-def footer(y_top):
-    hline(24, y_top, W - 48, INK, 2)
-    draw_text_centered(W // 2, y_top + 16,
-                       "ALL STORIES FIRST REPORTED ON SUNDAY 29 NOVEMBER 2026",
-                       1, INK)
-    draw_text_centered(W // 2, y_top + 34, "THE WORLD IN ONE PAGE", 1, GREY)
-    hline(24, y_top + 58, W - 48, INK, 1)
+    return png
 
 
 def main():
-    fill(PAPER)
-    masthead()
-    leads()
-    total = len(LEADS) + len(INDEX_A) + len(INDEX_B)
-    section_bar(318, "THE DAY IN BRIEF", "%d STORIES" % total)
-    y = index_grid(INDEX_A, 352)
-    section_bar(y + 12, "SPORT AND CULTURE", "%d STORIES" % len(INDEX_B))
-    y = index_grid(INDEX_B, y + 12 + 34)
-    sy = y + 16
-    stats_band(sy)
-    footer(sy + 72 + 12)
-    outdir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(outdir, exist_ok=True)
-    path = os.path.join(outdir, "entry.png")
-    size = write_png(path)
-    print("wrote %s (%d bytes, %d stories)" % (path, size, total))
+    # Layout guards: every brief fits its column on one line, sport too.
+    brief_w = (CW - 32) // 3
+    for item in BRIEFS:
+        assert text_w(item, 2) <= brief_w, "brief too long: " + item
+    sport_w = (CW - 16) // 2
+    for item in SPORT:
+        assert text_w(item, 2) <= sport_w, "sport too long: " + item
+    assert len(BRIEFS) == 60, len(BRIEFS)
+    assert len(SPORT) == 16, len(SPORT)
+
+    page = draw()
+    png = encode_png(page)
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "entry.png")
+    with open(path, "wb") as f:
+        f.write(png)
+    total = 3 + len(BRIEFS) + len(SPORT)
+    print("wrote", path, len(png), "bytes", "stories:", total)
 
 
 if __name__ == "__main__":

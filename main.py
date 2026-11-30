@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""news-image-20261129: sum up Sunday 29 November 2026 in one image.
+"""news-image-20261129 v2: sum up Sunday 29 November 2026 in one image.
 
 Stdlib-only. Draws a one-page newspaper front page (1024x1024 PNG) with an
 own 5x7 bitmap font and an own PNG encoder. Deterministic: no time, no
 randomness, no network, no input files. Writes /output/entry.png
 (or $MAKEFUN_OUTPUT_DIR/entry.png).
+
+v2: 79 stories (3 leads, 60 briefs, 16 sport and culture), 6 numbers.
+Every brief headline is trimmed to one line, so the index columns read
+clean with no ragged second lines.
 """
 import os
 import struct
@@ -209,12 +213,12 @@ def masthead():
 
 # ---------------------------------------------------------------- lead stories
 LEADS = [
-    ("SPAIN \u2022 ELECTION", "SPAIN VOTES AS FAR RIGHT EYES POWER",
-     "38.6m elect 350 MPs. PP leads the polls but may need Vox to govern."),
+    ("SPAIN \u2022 ELECTION", "RIGHT WINS AS SANCHEZ CONCEDES",
+     "PP 133, Vox 52, PSOE 115. The right bloc takes a majority in the 350-seat house."),
     ("TAIWAN \u2022 VOTE", "TAIWAN VOTES TO BRING BACK NUCLEAR",
      "DPP holds 10 of 22 cities as voters back ending the nuclear-free policy."),
-    ("MYANMAR \u2022 STRIKES", "MYANMAR STRIKES KILL 70 AT WEDDING",
-     "Airstrikes hit a wedding and a school. The junta toll rises past 70."),
+    ("MYANMAR \u2022 STRIKES", "MYANMAR STRIKES KILL 60 IN 3 DAYS",
+     "A wedding in Moe Bye is hit; 21 die, 5 of them children. The toll rises past 60."),
 ]
 
 
@@ -229,55 +233,69 @@ def leads(y_top=140):
 
 
 # ---------------------------------------------------------------- story index
+# Every headline is 34 chars or fewer, so each brief fits on one line in its
+# 220px column: no ragged second lines anywhere in the index.
 INDEX_A = [
-    "AFGHAN SCHOOL BLAST KILLS 10, WOUNDS 110",
-    "RUSSIA SAYS 1,246 UKRAINIAN DRONES DOWNED",
-    "UKRAINE SINKS RUSSIAN WARSHIP OFF LIBYA",
-    "NETANYAHU OFFERS EISENKOT ROTATION DEAL",
-    "PAKISTAN SENDS TROOPS TO SAUDI ARABIA",
-    "HOUTHIS FIRE MISSILE AT RIYADH; INTERCEPTED",
-    "IRAN: TWO TANKERS HIT MINES IN HORMUZ",
-    "IRAN SAYS US DRONE HIT FISHING BOAT",
-    "GAZA: TWO MSF GUARDS KILLED, UN CONDEMNS",
-    "EIGHT STATES URGE PALESTINE VOTE IN 2027",
-    "DUTERTE ICC TRIAL OPENS IN THE HAGUE",
-    "STOCKHOLM MARCHES FOR GAZA CEASEFIRE",
-    "UGANDA TRIALS FIRST MRNA EBOLA VACCINE",
-    "YEMEN ARMY: 87 HOUTHIS NEUTRALISED",
-    "KAMCHATKA M6.2 QUAKE, NO TSUNAMI",
-    "SOCAL M5.0 QUAKE; DELTA JET ABORTS LANDING",
-    "PERU, ECUADOR RIVERS FLOOD IN EL NINO RAINS",
-    "BANGLADESH HIT BY BOMBS AND BUS FIRES",
+    "AFGHAN SCHOOL BLAST KILLS 10",
+    "RUSSIA: 1,246 DRONES DOWNED",
+    "UKRAINE SINKS SHIP OFF LIBYA",
+    "NETANYAHU OFFERS ROTATION DEAL",
+    "PAKISTAN TROOPS TO SAUDI ARABIA",
+    "HOUTHIS FIRE ON RIYADH; STOPPED",
+    "TWO TANKERS HIT MINES IN HORMUZ",
+    "IRAN: US DRONE HIT FISHING BOAT",
+    "GAZA: TWO MSF GUARDS KILLED",
+    "8 STATES URGE PALESTINE VOTE 2027",
+    "DUTERTE ICC TRIAL OPENS",
+    "STOCKHOLM MARCHES FOR GAZA",
+    "UGANDA TRIALS MRNA EBOLA VACCINE",
+    "YEMEN: 87 HOUTHIS NEUTRALISED",
+    "KAMCHATKA M6.2, NO TSUNAMI",
+    "SOCAL M5.0; DELTA JET ABORTS",
+    "EL NINO FLOODS HIT PERU, ECUADOR",
+    "BANGLADESH BOMBS AND BUS FIRES",
     "HASINA RETURNS TO BANGLADESH",
-    "NEPAL: 213 STILL MISSING AFTER FLOODS",
-    "KIM JONG UN CHINA VISIT WATCHED IN SEOUL",
-    "SEA LION: TRIBUNAL REJECTS ARGENTINA BID",
+    "NEPAL: 213 STILL MISSING",
+    "KIM JONG UN CHINA VISIT WATCHED",
+    "TRIBUNAL REJECTS ARGENTINA BID",
     "WHO: LIFT SANCTIONS ON CUBA",
-    "UK DWP CONFIRMS 340BN BENEFITS CYBERATTACK",
-    "US AIR FORCE CLOUD HACKED, AP REPORTS",
-    "UNITED FIDELITY BANK SEIZED IN US",
-    "EU SUMMIT FAILS ON BUDGET; 45BN LOAN STUCK",
-    "FRANCE SLIPS INTO TECHNICAL RECESSION",
+    "UK: 340BN BENEFITS CYBERATTACK",
+    "US AIR FORCE CLOUD HACKED",
+    "UNITED FIDELITY BANK SEIZED",
+    "EU SUMMIT FAILS ON BUDGET",
+    "FRANCE IN TECHNICAL RECESSION",
     "US ECONOMY GREW 4.3% IN Q3",
-    "BLACK FRIDAY ONLINE SALES HIT $13.1BN",
+    "BLACK FRIDAY SALES HIT $13.1BN",
     "MACY'S PARADE DELAYED BY STORMS",
-    "FCC CLEARS SPACEX STARMIND MEGA-NETWORK",
+    "FCC CLEARS SPACEX STARMIND",
     "OPENAI COUNTERSUES APPLE",
-    "DEEPMIND: AI LEAP IS SELF-IMPROVEMENT",
-    "UN: AI OUTRUNS DIPLOMACY, GUTERRES WARNS",
-    "EUROPE TO VOTE ON FIRST HUMAN SPACE PLAN",
-    "TIRANA CLASHES AS PROTESTS TURN VIOLENT",
-    "GARMENT ORDERS WORTH $254M LEAVE BANGLADESH",
-    "LEWIS PUGH SWIMS HORMUZ FOR THE OCEAN",
-    "DOHA HOSTS NEW CEASEFIRE TALKS",
-    "KUSHNER FUND PUTS $31.8M INTO ARXIS",
+    "DEEPMIND: AI SELF-IMPROVES",
+    "UN: AI OUTRUNS DIPLOMACY",
+    "EUROPE VOTES ON SPACE PLAN",
+    "TIRANA CLASHES TURN VIOLENT",
+    "GARMENT ORDERS LEAVE BANGLADESH",
+    "LEWIS PUGH SWIMS HORMUZ",
+    "DOHA HOSTS CEASEFIRE TALKS",
+    "KUSHNER FUND PUTS $31.8M IN ARXIS",
     "MV MARSA VIRGO HIJACKED AT SEA",
     "CANARY BOAT TRAGEDY: 14 DEAD",
     "UN WARNS OF NEW HUNGER HOTSPOTS",
     "TAIWAN OPPOSITION HOLDS TAIPEI",
-    "PAKISTAN MEASLES CASES RISE, WHO WARNS",
-    "ICC FAULTED ON VETTING JUDGES, AP FINDS",
-    "UKRAINE HIT 40 RUSSIAN SITES IN 50 DAYS",
+    "PAKISTAN MEASLES CASES RISE",
+    "ICC FAULTED ON VETTING JUDGES",
+    "UKRAINE HIT 40 SITES IN 50 DAYS",
+    "SPAIN RIGHT WINS: PP 133, VOX 52",
+    "ALBANESE LANDS IN MEXICO",
+    "SAUDIS DOWN 3 HOUTHI MISSILES",
+    "PERU HELICOPTER CRASH KILLS 8",
+    "ALASKA M7.5, TSUNAMI WARNING",
+    "SWISS VOTE ON ARMS EXPORTS",
+    "ISRAEL OKAYS GAZA FORCE",
+    "NETANYAHU TALKS END NO DEAL",
+    "SPACEX: STARLINK CLAIM FALSE",
+    "ACLU SUES OVER SECRET SUBPOENAS",
+    "KENYA CULT GUILTY OVER 123 DEATHS",
+    "OPEC+ FREEZES OUTPUT TO 2027",
 ]
 
 INDEX_B = [
@@ -285,26 +303,34 @@ INDEX_B = [
     "LIVERPOOL 1-1 SUNDERLAND",
     "LEEDS 3-1 CHELSEA",
     "BRIGHTON 3-4 ASTON VILLA",
-    "MAN UTD 0-4 BRENTFORD, POCHETTINO HUMBLED",
+    "MAN UTD 0-4 BRENTFORD",
     "LEEDS 3-0 COVENTRY",
     "FOREST 3-2 CHELSEA",
-    "MERSEYSIDE DERBY: EVERTON HOST LIVERPOOL",
-    "MIKE LOVE OF THE BEACH BOYS DIES AT 85",
-    "PRINCESS KATE FILM ON CANCER RECOVERY",
-    "GUKESH FACES SINDAROV IN CHESS SHOWDOWN",
-    "LONDON MUSEUM REOPENS ITS DOORS",
+    "EVERTON HOST LIVERPOOL IN DERBY",
+    "MIKE LOVE OF BEACH BOYS DIES, 85",
+    "PRINCESS KATE FILM ON RECOVERY",
+    "GUKESH FACES SINDAROV IN CHESS",
+    "LONDON MUSEUM REOPENS",
+    "REAL MADRID 1-2 ALAVES AT HOME",
+    "RUSSELL ON POLE AT QATAR GP",
+    "VIENNA MARCHES ON ABUSE",
+    "MUSK: GOOGLE EYES SPACEX POWER",
 ]
 
 STATS = [
-    ("1,246", "DRONES DOWNED OVER RUSSIA OVERNIGHT"),
-    ("38.6M", "SPANIARDS CALLED TO VOTE"),
-    ("70", "KILLED IN MYANMAR AIRSTRIKES"),
+    ("PP 133", "SEATS AS SPAIN'S RIGHT WINS"),
+    ("1,246", "DRONES DOWNED OVER RUSSIA"),
+    ("60", "KILLED IN MYANMAR IN 3 DAYS"),
     ("$13.1BN", "SPENT ONLINE ON BLACK FRIDAY"),
+    ("7.5", "ALASKA QUAKE, TSUNAMI WARNING"),
+    ("38.6M", "SPANIARDS CALLED TO VOTE"),
 ]
 
 COL_X = [24, 272, 520, 768]
 COL_W = 232
-ROW_H = 26
+STAT_X = [24, 186, 348, 510, 672, 834]
+STAT_W = 154
+ROW_H = 24
 
 
 def section_bar(y, title, right):
@@ -330,10 +356,10 @@ def index_grid(items, y_top):
 
 
 def stats_band(y_top):
-    for (num, label), x in zip(STATS, COL_X):
-        rect(x, y_top, COL_W, 100, LIGHT)
-        draw_text(x + 10, y_top + 12, num, 4, RED)
-        draw_para(x + 10, y_top + 52, label, 1, COL_W - 20, INK, leading=2)
+    for (num, label), x in zip(STATS, STAT_X):
+        rect(x, y_top, STAT_W, 72, LIGHT)
+        draw_text(x + 10, y_top + 10, num, 3, RED)
+        draw_para(x + 10, y_top + 40, label, 1, STAT_W - 20, INK, leading=2)
 
 
 def footer(y_top):
@@ -354,8 +380,9 @@ def main():
     y = index_grid(INDEX_A, 352)
     section_bar(y + 12, "SPORT AND CULTURE", "%d STORIES" % len(INDEX_B))
     y = index_grid(INDEX_B, y + 12 + 34)
-    stats_band(y + 16)
-    footer(y + 16 + 116)
+    sy = y + 16
+    stats_band(sy)
+    footer(sy + 72 + 12)
     outdir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(outdir, exist_ok=True)
     path = os.path.join(outdir, "entry.png")
